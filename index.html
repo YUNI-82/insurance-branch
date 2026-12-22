@@ -1,0 +1,103 @@
+<!DOCTYPE html>
+<html lang="ko">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>4대보험 관할지사 찾기</title>
+<style>
+body{font-family:"Malgun Gothic",system-ui,sans-serif;max-width:860px;margin:0 auto;padding:20px 14px;color:#1d2733;background:#fafbf8}
+h1{font-size:24px;margin:0 0 4px}
+.sub,.note{color:#5b6775;font-size:13px}
+.bar{display:flex;gap:8px;flex-wrap:wrap;margin:14px 0 8px}
+input,select,button{font:inherit;padding:9px 11px;border:1px solid #bcc5cd;border-radius:6px;background:#fff}
+input{flex:1;min-width:200px}
+button{cursor:pointer}
+button.main{background:#1d4e6f;color:#fff;border-color:#1d4e6f}
+table{width:100%;border-collapse:collapse;background:#fff;margin-top:8px;font-size:14px}
+th,td{border:1px solid #d5dbe0;padding:8px;text-align:left;vertical-align:top}
+th{background:#eef2f4;white-space:nowrap}
+td.n{white-space:nowrap}
+h2{font-size:17px;margin:20px 0 0;display:flex;justify-content:space-between;align-items:center}
+h2 button{font-size:13px;padding:5px 9px}
+</style>
+</head>
+<body>
+<h1>4대보험 관할지사 찾기</h1>
+<div class="sub">사업장 주소 → 국민연금 · 건강보험 · 근로복지공단 관할지사 전화 · 팩스</div>
+<div class="sub" id="upd">자료를 불러오는 중…</div>
+
+<div class="bar">
+  <input id="q" placeholder="주소 또는 시·군·구 (예: 전주시 완산구)">
+  <button class="main" id="go">찾기</button>
+  <button id="post">도로명·동 검색</button>
+</div>
+<div class="bar">
+  <select id="sido"><option value="">시·도</option></select>
+  <select id="sgg"><option value="">시·군·구</option></select>
+</div>
+<div id="out" class="note">주소를 넣고 「찾기」를 누르거나 직접 고르세요.</div>
+<p class="note">출처: <a href="https://www.4insure.or.kr/pbiz/ntcn/selectInstBrofSrchView.do" target="_blank">4대사회보험 정보연계센터 지사찾기</a> · 매일 아침 자동 갱신 · 신고·제출 전에는 공단 원문을 확인하세요.</p>
+
+<script src="https://t1.daumcdn.net/mapjsapi/bundle/postcode/prod/postcode.v2.js"></script>
+<script>
+const $ = id => document.getElementById(id);
+const esc = s => s.replace(/[&<>"]/g, c => ({'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;'}[c]));
+let D, list = [];
+const SHORT = {서울:'서울특별시',부산:'부산광역시',대구:'대구광역시',인천:'인천광역시',대전:'대전광역시',울산:'울산광역시',세종:'세종특별자치시',경기:'경기도',강원:'강원특별자치도',충북:'충청북도',충남:'충청남도',경북:'경상북도',경남:'경상남도',제주:'제주특별자치도',전북:'전북특별자치도',전남:'전남광주통합특별시',광주:'전남광주통합특별시',전라남:'전남광주통합특별시',전라북:'전북특별자치도'};
+
+fetch('data.json?' + Date.now()).then(r => r.json()).then(d => {
+  D = d;
+  $('upd').textContent = `자료 기준 ${d.updated} 수집` + (d.failed.length ? ` · ${d.failed.length}곳은 이전 자료 또는 조회 안 됨` : '');
+  for (const s in d.regions) {
+    $('sido').add(new Option(s));
+    for (const g in d.regions[s]) list.push([s, g]);
+  }
+}).catch(() => $('upd').textContent = '자료를 불러오지 못했습니다. 새로고침해 주세요.');
+
+$('sido').onchange = () => {
+  $('sgg').length = 1;
+  Object.keys(D.regions[$('sido').value] || {}).sort().forEach(g => $('sgg').add(new Option(g)));
+};
+$('sgg').onchange = () => $('sgg').value && show([[$('sido').value, $('sgg').value]]);
+
+function sidoOf(text) {
+  const head = text.trim().split(/\s+/)[0];
+  for (const k in SHORT) if (head.startsWith(k) && !(k === '광주' && head.startsWith('광주시'))) return SHORT[k];
+  return '';
+}
+function search(text) {
+  if (!D) return;
+  const sido = sidoOf(text);
+  // 시·도 이름 부분을 빼고 시·군·구를 찾는다
+  const rest = sido ? text.trim().split(/\s+/).slice(1).join('') : text.replace(/\s/g, '');
+  let hit = list.filter(([s, g]) => (!sido || s === sido) && rest.includes(g));
+  const longest = Math.max(0, ...hit.map(h => h[1].length));
+  hit = hit.filter(h => h[1].length === longest);
+  if (sido === '세종특별자치시') hit = list.filter(h => h[0] === sido);
+  if (!hit.length && rest) hit = list.filter(([s, g]) => (!sido || s === sido) && g.includes(rest));
+  if (hit.length === 1) return show(hit);
+  $('out').innerHTML = hit.length
+    ? '어느 곳인가요? ' + hit.map((h, i) => `<button data-i="${i}">${h[0]} ${h[1]}</button>`).join(' ')
+    : '시·군·구를 찾지 못했습니다. 「도로명·동 검색」을 눌러 보세요.';
+  $('out').querySelectorAll('button').forEach(b => b.onclick = () => show([hit[b.dataset.i]]));
+}
+function show([[sido, sgg]]) {
+  const v = D.regions[sido][sgg];
+  $('out').innerHTML = `<h2>${sido} ${sgg} <button id="copy">결과 복사</button></h2>` +
+    (v.stale ? '<div>※ 오늘 조회되지 않아 이전 자료입니다.</div>' : '') +
+    '<table><tr><th>기관</th><th>지사</th><th>전화 / 팩스</th><th>주소</th></tr>' +
+    v.rows.map(r => `<tr><td>${esc(r[0])}</td><td class="n">${/^https?:/.test(r[5]) ? `<a href="${esc(r[5])}" target="_blank">${esc(r[1])}</a>` : esc(r[1])}</td><td class="n">☎ ${esc(r[3])}<br>FAX ${esc(r[4])}</td><td>${esc(r[2])}</td></tr>`).join('') +
+    '</table><div>같은 기관 지사가 여러 곳이면 동에 따라 나뉩니다. 지사 이름을 눌러 공단 원문에서 확인하세요.</div>';
+  $('copy').onclick = () => navigator.clipboard.writeText(`[${sido} ${sgg} 관할지사]\n` +
+    v.rows.map(r => `${r[0]} ${r[1]} / 전화 ${r[3]} / 팩스 ${r[4]}`).join('\n'))
+    .then(() => $('copy').textContent = '복사됨');
+}
+$('go').onclick = () => search($('q').value);
+$('q').onkeydown = e => e.key === 'Enter' && search($('q').value);
+$('post').onclick = () => new daum.Postcode({oncomplete: a => {
+  $('q').value = a.roadAddress || a.jibunAddress;
+  search(`${a.sido} ${a.sigungu}`);
+}}).open();
+</script>
+</body>
+</html>
