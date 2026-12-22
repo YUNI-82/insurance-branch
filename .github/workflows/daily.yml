@@ -22,18 +22,23 @@ jobs:
         id: collect
         run: python3 collect.py
         continue-on-error: true
+      - name: collect departments
+        id: dept
+        run: python3 dept.py
+        continue-on-error: true
+        timeout-minutes: 40
       - name: commit
         run: |
           git config user.name github-actions
           git config user.email github-actions@users.noreply.github.com
-          git add data.json
+          git add data.json dept.json
           git diff --cached --quiet || (git commit -m "data update" && git push)
-      - run: mkdir site && cp index.html data.json site/
+      - run: mkdir site && cp index.html data.json dept.json site/
       - uses: actions/upload-pages-artifact@v3
         with:
           path: site
       - id: deploy
         uses: actions/deploy-pages@v4
       - name: 수집 실패 알림
-        if: steps.collect.outcome == 'failure'
+        if: steps.collect.outcome == 'failure' || steps.dept.outcome == 'failure'
         run: exit 1

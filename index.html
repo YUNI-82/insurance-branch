@@ -5,7 +5,7 @@
 <meta name="viewport" content="width=device-width, initial-scale=1">
 <title>4대보험 관할지사 찾기</title>
 <style>
-body{font-family:"Malgun Gothic",system-ui,sans-serif;max-width:860px;margin:0 auto;padding:20px 14px;color:#1d2733;background:#fafbf8}
+body{font-family:"Malgun Gothic",system-ui,sans-serif;max-width:1100px;margin:0 auto;padding:20px 14px;color:#1d2733;background:#fafbf8}
 h1{font-size:24px;margin:0 0 4px}
 .sub,.note{color:#5b6775;font-size:13px}
 .bar{display:flex;gap:8px;flex-wrap:wrap;margin:14px 0 8px}
@@ -19,6 +19,20 @@ th{background:#eef2f4;white-space:nowrap}
 td.n{white-space:nowrap}
 h2{font-size:17px;margin:20px 0 0;display:flex;justify-content:space-between;align-items:center}
 h2 button{font-size:13px;padding:5px 9px}
+.wrap{overflow-x:auto}
+table.cmp{table-layout:fixed;min-width:640px}
+.cmp th:first-child{width:120px}
+.cmp thead th{border-top:4px solid var(--c,#d5dbe0);white-space:normal;font-size:15px}
+.cmp thead small{display:block;font-weight:normal;color:#5b6775}
+.it+.it{border-top:1px dashed #d5dbe0;margin-top:8px;padding-top:8px}
+.it small{display:block;color:#5b6775}
+.big{font-weight:bold;font-size:15px}
+.tabs{display:flex;flex-wrap:wrap;gap:6px;margin-top:8px}
+.tabs button{border-bottom:3px solid var(--c)}
+.tabs button.on{background:var(--c);color:#fff}
+.card{border:1px solid #d5dbe0;background:#fff;border-radius:8px;padding:14px;margin-top:6px}
+button.on{background:#17242f;color:#fff}
+.tip{border-left:4px solid #c2187a;background:#eef4ee;padding:9px 12px;margin-top:10px;font-size:13px}
 </style>
 </head>
 <body>
@@ -45,7 +59,8 @@ const esc = s => s.replace(/[&<>"]/g, c => ({'&':'&amp;','<':'&lt;','>':'&gt;','
 let D, list = [];
 const SHORT = {서울:'서울특별시',부산:'부산광역시',대구:'대구광역시',인천:'인천광역시',대전:'대전광역시',울산:'울산광역시',세종:'세종특별자치시',경기:'경기도',강원:'강원특별자치도',충북:'충청북도',충남:'충청남도',경북:'경상북도',경남:'경상남도',제주:'제주특별자치도',전북:'전북특별자치도',전남:'전남광주통합특별시',광주:'전남광주통합특별시',전라남:'전남광주통합특별시',전라북:'전북특별자치도'};
 
-fetch('data.json?' + Date.now()).then(r => r.json()).then(d => {
+Promise.all(['data.json', 'dept.json'].map(f => fetch(f + '?' + Date.now()).then(r => r.ok ? r.json() : {}))).then(([d, p]) => {
+  P = p;
   D = d;
   $('upd').textContent = `자료 기준 ${d.updated} 수집` + (d.failed.length ? ` · ${d.failed.length}곳은 이전 자료 또는 조회 안 됨` : '');
   for (const s in d.regions) {
@@ -81,16 +96,79 @@ function search(text) {
     : '시·군·구를 찾지 못했습니다. 「도로명·동 검색」을 눌러 보세요.';
   $('out').querySelectorAll('button').forEach(b => b.onclick = () => show([hit[b.dataset.i]]));
 }
+const ORG = [['국민연금공단','국민연금','#a9561e','연금 취득 · 상실',/가입지원/],
+  ['국민건강보험공단','건강보험','#1f8a8a','건강 자격 · 보험료',/자격|징수/],
+  ['근로복지공단','근로복지','#c2187a','고용 · 산재',/가입지원/]];
+let P = {};
+const uniq = a => [...new Set(a.filter(Boolean))];
+const lines = s => esc(s || '-').split(' · ').join('<br>');
+
+// 사업장 담당 부서 (근로복지공단은 관할지역에 시·군·구가 적힌 부서만)
+function duty(o, r, sgg) {
+  const d = P[r[5]];
+  if (!d) return [];
+  let rows = (d.work || d.all).filter(x => o[4].test(x[0]));
+  if (o[0] === '근로복지공단') {
+    const hit = rows.filter(x => x[2].includes(sgg));
+    if (hit.length) rows = hit;
+    return rows.filter((x, i) => rows.findIndex(y => y[0] === x[0]) === i).map(x => {
+      const t = d.all.find(y => y[0] === x[0] && y !== x);
+      return [x[0], '', x[2], t ? t[3] : '', x[4]];
+    });
+  }
+  return rows.slice(0, 1);
+}
 function show([[sido, sgg]]) {
   const v = D.regions[sido][sgg];
+  const cols = ORG.map(o => ({o, b: v.rows.filter(r => r[0] === o[0]).map(r => ({r, w: duty(o, r, sgg)}))}));
+  const cell = (c, f) => `<td>${c.b.map(x => `<div class="it">${c.b.length > 1 ? `<small>${esc(x.r[1])}</small>` : ''}${f(x)}</div>`).join('') || '-'}</td>`;
+  const row = (name, f) => `<tr><th>${name}</th>${cols.map(c => cell(c, f)).join('')}</tr>`;
+  const phone = (x, i) => x.w.length ? x.w.map(w => `<div><span class="big">${lines(w[i])}</span><small>${esc(w[0])}</small></div>`).join('') : '-';
   $('out').innerHTML = `<h2>${sido} ${sgg} <button id="copy">결과 복사</button></h2>` +
     (v.stale ? '<div>※ 오늘 조회되지 않아 이전 자료입니다.</div>' : '') +
-    '<table><tr><th>기관</th><th>지사</th><th>전화 / 팩스</th><th>주소</th></tr>' +
-    v.rows.map(r => `<tr><td>${esc(r[0])}</td><td class="n">${/^https?:/.test(r[5]) ? `<a href="${esc(r[5])}" target="_blank">${esc(r[1])}</a>` : esc(r[1])}</td><td class="n">☎ ${esc(r[3])}<br>FAX ${esc(r[4])}</td><td>${esc(r[2])}</td></tr>`).join('') +
-    '</table><div>같은 기관 지사가 여러 곳이면 동에 따라 나뉩니다. 지사 이름을 눌러 공단 원문에서 확인하세요.</div>';
+    `<div class="wrap"><table class="cmp"><thead><tr><th></th>${cols.map(c => `<th style="--c:${c.o[2]}">${c.o[0]}<small>${c.o[3]}${c.b.length > 1 ? ' · 동에 따라 나뉨' : ''}</small></th>`).join('')}</tr></thead>` +
+    row('관할 지사', x => `<b class="big">${esc(x.r[1])}</b>`) +
+    row('주소', x => esc(x.r[2])) +
+    row('사업장 담당 전화', x => phone(x, 3)) +
+    row('팩스', x => x.w.length ? x.w.map(w => `<div class="big">${lines(uniq(w[4].split(' · ')).join(' · ') || x.r[4])}</div>`).join('') : `<span class="big">${esc(x.r[4])}</span>`) +
+    row('대표 전화', x => `<span class="big">${esc(x.r[3])}</span>`) +
+    '</table></div><div class="tip">「동에 따라 나뉨」 = 읍 · 면 · 동마다 지사가 다름 → 공단 원문에서 확인</div>' +
+    '<h2>지사별 부서 연락처</h2><div class="tabs"></div><div id="card" class="card"></div>';
+
+  const tabs = cols.flatMap(c => c.b.map(x => ({o: c.o, ...x})));
+  tabs.forEach((t, i) => {
+    const b = document.createElement('button');
+    b.style.setProperty('--c', t.o[2]);
+    b.textContent = `${t.o[1]} · ${t.r[1]}`;
+    b.onclick = () => { [...b.parentNode.children].forEach(e => e.classList.toggle('on', e === b)); card(t); };
+    $('out').querySelector('.tabs').append(b);
+    if (!i) b.click();
+  });
   $('copy').onclick = () => navigator.clipboard.writeText(`[${sido} ${sgg} 관할지사]\n` +
-    v.rows.map(r => `${r[0]} ${r[1]} / 전화 ${r[3]} / 팩스 ${r[4]}`).join('\n'))
+    cols.flatMap(c => c.b.map(x => `${c.o[0]} ${x.r[1]} / ` + (x.w.map(w => `${w[0]} 전화 ${w[3]} 팩스 ${w[4] || x.r[4]}`).join(', ') || `팩스 ${x.r[4]}`) + ` / 대표 ${x.r[3]}`)).join('\n'))
     .then(() => $('copy').textContent = '복사됨');
+}
+function card({o, r}) {
+  const d = P[r[5]] || {all: []};
+  const work = d.all.filter(x => o[4].test(x[0]));
+  const link = d.src || r[5];
+  $('card').innerHTML = `<b class="big">${esc(r[0])} ${esc(r[1])}</b><div class="sub">${esc(r[2])}</div>` +
+    `<div>대표 전화 <b>${esc(r[3])}</b> · 팩스 <b>${esc(r[4])}</b>${/^https?:/.test(link) ? ` · <a href="${esc(link)}" target="_blank">공단 원문</a>` : ''}</div>` +
+    (d.stale ? '<div>※ 부서 자료는 이전 수집분입니다.</div>' : '') +
+    `<div class="bar"><button id="bw">실무 부서 ${work.length}건</button><button id="ba">전체 부서</button><input id="f" placeholder="부서 · 맡은 일 · 번호로 찾기 (예: 취득, 징수)"></div><div class="wrap" id="t"></div>`;
+  let all = !work.length;
+  const draw = () => {
+    const k = $('f').value.trim();
+    const rows = (all || k ? d.all : work).filter(x => x.join(' ').includes(k));
+    $('bw').classList.toggle('on', !all); $('ba').classList.toggle('on', all);
+    $('t').innerHTML = rows.length ? '<table><tr><th>부서</th><th>직책</th><th>맡은 일</th><th>전화</th><th>팩스</th></tr>' +
+      rows.map(x => `<tr><td><b>${esc(x[0])}</b></td><td>${esc(x[1])}</td><td>${esc(x[2])}</td><td class="n">${lines(x[3])}</td><td class="n">${lines(x[4])}</td></tr>`).join('') + '</table>'
+      : '<div class="note">부서 자료가 없습니다. 공단 원문에서 확인하세요.</div>';
+  };
+  $('bw').onclick = () => { all = false; $('f').value = ''; draw(); };
+  $('ba').onclick = () => { all = true; draw(); };
+  $('f').oninput = draw;
+  draw();
 }
 $('go').onclick = () => search($('q').value);
 $('q').onkeydown = e => e.key === 'Enter' && search($('q').value);
