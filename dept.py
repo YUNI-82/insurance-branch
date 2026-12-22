@@ -56,18 +56,10 @@ def nps(url):
 def nhis(url):
     m = re.search(r'href="([^"]+m01\.do)"[^>]*>\s*부서안내', get(url))
     base = urljoin(url, m[1])
-    rows, seen = [], set()
-    for n in range(1, 40):
-        page = get(f"{base}?pageIndex={n}")
-        new = [[col(r, "부서명"), col(r, "직책"), col(r, "담당업무"), col(r, "전화"), col(r, "팩스")]
-               for r in pick(page, "부서명", "담당업무")]
-        key = json.dumps(new)
-        if not new or key in seen:
-            break
-        seen.add(key)
-        rows += new
-        if not re.search(rf"fn_retrieveEmployeeList\({n + 1}\)|List\(\s*{n + 1}\s*\)", page):
-            break
+    # recordCountPerPage 를 크게 주면 전체 직원 목록이 한 번에 온다
+    page = get(base + "?recordCountPerPage=1000")
+    rows = [[col(r, "부서명"), col(r, "직책"), col(r, "담당업무"), col(r, "전화"), col(r, "팩스")]
+            for r in pick(page, "부서명", "담당업무")]
     return {"all": rows, "src": base}
 
 
@@ -104,7 +96,7 @@ def main():
     except Exception:
         old = {}
     out, fail = {}, {}
-    with ThreadPoolExecutor(5) as ex:
+    with ThreadPoolExecutor(10) as ex:
         for url, v in ex.map(one, urls):
             if v:
                 out[url] = v

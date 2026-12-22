@@ -5,34 +5,35 @@
 <meta name="viewport" content="width=device-width, initial-scale=1">
 <title>4대보험 관할지사 찾기</title>
 <style>
-body{font-family:"Malgun Gothic",system-ui,sans-serif;max-width:1100px;margin:0 auto;padding:20px 14px;color:#1d2733;background:#fafbf8}
+body{font-family:"Malgun Gothic",system-ui,sans-serif;max-width:1100px;margin:0 auto;padding:20px 14px;color:#232A45;background:#fff}
 h1{font-size:24px;margin:0 0 4px}
-.sub,.note{color:#5b6775;font-size:13px}
+.sub,.note{color:#6b6890;font-size:13px}
 .bar{display:flex;gap:8px;flex-wrap:wrap;margin:14px 0 8px}
-input,select,button{font:inherit;padding:9px 11px;border:1px solid #bcc5cd;border-radius:6px;background:#fff}
+input,select,button{font:inherit;padding:9px 11px;border:1px solid #cfc4ee;border-radius:6px;background:#fff}
 input{flex:1;min-width:200px}
 button{cursor:pointer}
-button.main{background:#1d4e6f;color:#fff;border-color:#1d4e6f}
+button.main{background:#7c5cd6;color:#fff;border-color:#7c5cd6}
 table{width:100%;border-collapse:collapse;background:#fff;margin-top:8px;font-size:14px}
-th,td{border:1px solid #d5dbe0;padding:8px;text-align:left;vertical-align:top}
-th{background:#eef2f4;white-space:nowrap}
+th,td{border:1px solid #e4ddf6;padding:8px;text-align:left;vertical-align:top}
+th{background:#EEE8FC;white-space:nowrap}
 td.n{white-space:nowrap}
 h2{font-size:17px;margin:20px 0 0;display:flex;justify-content:space-between;align-items:center}
 h2 button{font-size:13px;padding:5px 9px}
 .wrap{overflow-x:auto}
 table.cmp{table-layout:fixed;min-width:640px}
 .cmp th:first-child{width:120px}
-.cmp thead th{border-top:4px solid var(--c,#d5dbe0);white-space:normal;font-size:15px}
-.cmp thead small{display:block;font-weight:normal;color:#5b6775}
-.it+.it{border-top:1px dashed #d5dbe0;margin-top:8px;padding-top:8px}
-.it small{display:block;color:#5b6775}
+.cmp thead th{border-top:4px solid var(--c,#e4ddf6);white-space:normal;font-size:15px}
+.cmp thead small{display:block;font-weight:normal;color:#6b6890}
+.it+.it{border-top:1px dashed #e4ddf6;margin-top:8px;padding-top:8px}
+.it small{display:block;color:#6b6890}
 .big{font-weight:bold;font-size:15px}
 .tabs{display:flex;flex-wrap:wrap;gap:6px;margin-top:8px}
 .tabs button{border-bottom:3px solid var(--c)}
 .tabs button.on{background:var(--c);color:#fff}
-.card{border:1px solid #d5dbe0;background:#fff;border-radius:8px;padding:14px;margin-top:6px}
-button.on{background:#17242f;color:#fff}
-.tip{border-left:4px solid #c2187a;background:#eef4ee;padding:9px 12px;margin-top:10px;font-size:13px}
+.card{border:1px solid #e4ddf6;background:#fff;border-radius:8px;padding:14px;margin-top:6px}
+button.on{background:#5b3fb8;color:#fff}
+.tip{border-left:4px solid #9b3f9f;background:#fdeef6;padding:9px 12px;margin-top:10px;font-size:13px}
+a{color:#7c5cd6}
 </style>
 </head>
 <body>
@@ -96,9 +97,9 @@ function search(text) {
     : '시·군·구를 찾지 못했습니다. 「도로명·동 검색」을 눌러 보세요.';
   $('out').querySelectorAll('button').forEach(b => b.onclick = () => show([hit[b.dataset.i]]));
 }
-const ORG = [['국민연금공단','국민연금','#a9561e','연금 취득 · 상실',/가입지원/],
-  ['국민건강보험공단','건강보험','#1f8a8a','건강 자격 · 보험료',/자격|징수/],
-  ['근로복지공단','근로복지','#c2187a','고용 · 산재',/가입지원/]];
+const ORG = [['국민연금공단','국민연금','#7c5cd6','연금 취득 · 상실',/가입지원/],
+  ['국민건강보험공단','건강보험','#d6559a','건강 자격 · 보험료',/자격|징수/],
+  ['근로복지공단','근로복지','#9b3f9f','고용 · 산재',/가입지원/]];
 let P = {};
 const uniq = a => [...new Set(a.filter(Boolean))];
 const lines = s => esc(s || '-').split(' · ').join('<br>');
@@ -127,7 +128,7 @@ function show([[sido, sgg]]) {
   $('out').innerHTML = `<h2>${sido} ${sgg} <button id="copy">결과 복사</button></h2>` +
     (v.stale ? '<div>※ 오늘 조회되지 않아 이전 자료입니다.</div>' : '') +
     `<div class="wrap"><table class="cmp"><thead><tr><th></th>${cols.map(c => `<th style="--c:${c.o[2]}">${c.o[0]}<small>${c.o[3]}${c.b.length > 1 ? ' · 동에 따라 나뉨' : ''}</small></th>`).join('')}</tr></thead>` +
-    row('관할 지사', x => `<b class="big">${esc(x.r[1])}</b>`) +
+    `<tr><th>관할 지사</th>${cols.map(c => `<td>${c.b.map(x => `<div class="it big">${esc(x.r[1])}</div>`).join('') || '-'}</td>`).join('')}</tr>` +
     row('주소', x => esc(x.r[2])) +
     row('사업장 담당 전화', x => phone(x, 3)) +
     row('팩스', x => x.w.length ? x.w.map(w => `<div class="big">${lines(uniq(w[4].split(' · ')).join(' · ') || x.r[4])}</div>`).join('') : `<span class="big">${esc(x.r[4])}</span>`) +
