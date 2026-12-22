@@ -1,5 +1,5 @@
 """각 공단 지사 페이지 → dept.json (부서별 연락처). 직원 이름은 원문에서 주석 처리돼 있어 담지 않는다."""
-import json, re, sys, html, time, urllib.request
+import json, re, sys, html, time, datetime, urllib.request
 from concurrent.futures import ThreadPoolExecutor
 from urllib.parse import urljoin
 
@@ -88,23 +88,34 @@ def one(url):
         return url, None
 
 
-def main():
+TODAY = datetime.datetime.now(datetime.timezone(datetime.timedelta(hours=9))).date()
+
+
+def fresh(v):
+    """다른 곳(사무실 PC)에서 최근 2일 안에 받은 자료인가"""
+    return "at" in v and (TODAY - datetime.date.fromisoformat(v["at"])).days <= 2
+
+
+def main(only=""):
+    """only 를 주면 그 주소가 들어간 지사만 새로 받고 나머지는 그대로 둔다"""
     d = json.load(open("data.json", encoding="utf-8"))
     urls = sorted({r[5] for s in d["regions"].values() for g in s.values() for r in g["rows"] if r[5]})
     try:
         old = json.load(open("dept.json", encoding="utf-8"))
     except Exception:
         old = {}
-    out, fail = {}, {}
+    if only:
+        urls = [u for u in urls if only in u]
+    out, fail = dict(old) if only else {}, {}
     with ThreadPoolExecutor(10) as ex:
         for url, v in ex.map(one, urls):
             if v:
-                out[url] = v
+                out[url] = {**v, "at": TODAY.isoformat()}
             else:
                 host = url.split("/")[2]
                 fail[host] = fail.get(host, 0) + 1
                 if url in old:
-                    out[url] = {**old[url], "stale": True}
+                    out[url] = {**old[url], "stale": not fresh(old[url])}
     print(f"부서 {len(urls) - sum(fail.values())}/{len(urls)}, 안 됨: {fail}")
     json.dump(out, open("dept.json", "w", encoding="utf-8"), ensure_ascii=False, separators=(",", ":"))
     if sum(fail.values()) > len(urls) * 0.2:
@@ -112,4 +123,4 @@ def main():
 
 
 if __name__ == "__main__":
-    main()
+    main(*sys.argv[1:2])
