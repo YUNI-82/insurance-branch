@@ -34,15 +34,26 @@ table.cmp{table-layout:fixed;min-width:640px}
 button.on{background:#5b3fb8;color:#fff}
 .tip{border-left:4px solid #9b3f9f;background:#fdeef6;padding:9px 12px;margin-top:10px;font-size:13px}
 a{color:#7c5cd6}
+.head{display:flex;justify-content:space-between;align-items:baseline;flex-wrap:wrap;gap:2px 10px}
+.head .sub{margin-left:auto}
+.fax{display:flex;gap:6px;align-items:center;margin-top:8px;font-size:14px}
+.fax b{white-space:nowrap;margin-right:4px}
+.fax a{flex:1;text-align:center;text-decoration:none;white-space:nowrap;padding:8px 4px;border:1px solid #cfc4ee;border-radius:6px;background:#EEE8FC;color:#5b3fb8;font-weight:bold}
+.fax a:hover{background:#7c5cd6;color:#fff}
+@media(max-width:520px){.fax{flex-wrap:wrap}.fax b{width:100%}}
 </style>
 </head>
 <body>
-<h1>4대보험 관할지사 찾기</h1>
-<div class="sub" id="upd">자료를 불러오는 중…</div>
+<div class="head"><h1>4대보험 관할지사 찾기</h1><div class="sub" id="upd">자료를 불러오는 중…</div></div>
 
 <div class="bar">
   <input id="q" placeholder="사업장 주소 (예: 전주시 완산구 …)">
   <button class="main" id="go">찾기</button>
+</div>
+<div class="fax"><b>4대보험 팩스수신 조회</b>
+  <a href="https://nps.or.kr/elctcvlcpt/etc/getOHAC0070P0.do" target="_blank" rel="noopener">국민연금</a>
+  <a href="https://si4n.nhis.or.kr/jpcd/JpCda00101.do" target="_blank" rel="noopener">건강보험</a>
+  <a href="https://www.comwel.or.kr/comwel/fax_pop3.jsp" target="_blank" rel="noopener">근로복지공단</a>
 </div>
 <div id="out"></div>
 
