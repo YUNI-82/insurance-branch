@@ -5,10 +5,10 @@
 <meta name="viewport" content="width=device-width, initial-scale=1">
 <title>4대보험 관할지사 찾기</title>
 <style>
-body{font-family:"Malgun Gothic",system-ui,sans-serif;max-width:1100px;margin:0 auto;padding:20px 14px;color:#232A45;background:#fff}
-h1{font-size:24px;margin:0 0 4px}
+body{font-family:"Malgun Gothic",system-ui,sans-serif;max-width:1100px;margin:0 auto;padding:12px 14px;color:#232A45;background:#fff}
+h1{font-size:18px;margin:0}
 .sub,.note{color:#6b6890;font-size:13px}
-.bar{display:flex;gap:8px;flex-wrap:wrap;margin:14px 0 8px}
+.bar{display:flex;gap:8px;flex-wrap:wrap;margin:8px 0 0}
 input,select,button{font:inherit;padding:9px 11px;border:1px solid #cfc4ee;border-radius:6px;background:#fff}
 input{flex:1;min-width:200px}
 button{cursor:pointer}
@@ -38,20 +38,13 @@ a{color:#7c5cd6}
 </head>
 <body>
 <h1>4대보험 관할지사 찾기</h1>
-<div class="sub">사업장 주소 → 국민연금 · 건강보험 · 근로복지공단 관할지사 전화 · 팩스</div>
 <div class="sub" id="upd">자료를 불러오는 중…</div>
 
 <div class="bar">
-  <input id="q" placeholder="주소 또는 시·군·구 (예: 전주시 완산구)">
+  <input id="q" placeholder="사업장 주소 (예: 전주시 완산구 …)">
   <button class="main" id="go">찾기</button>
-  <button id="post">도로명·동 검색</button>
 </div>
-<div class="bar">
-  <select id="sido"><option value="">시·도</option></select>
-  <select id="sgg"><option value="">시·군·구</option></select>
-</div>
-<div id="out" class="note">주소를 넣고 「찾기」를 누르거나 직접 고르세요.</div>
-<p class="note">출처: <a href="https://www.4insure.or.kr/pbiz/ntcn/selectInstBrofSrchView.do" target="_blank">4대사회보험 정보연계센터 지사찾기</a> · 매일 아침 자동 갱신 · 신고·제출 전에는 공단 원문을 확인하세요.</p>
+<div id="out"></div>
 
 <script src="https://t1.daumcdn.net/mapjsapi/bundle/postcode/prod/postcode.v2.js"></script>
 <script>
@@ -65,16 +58,10 @@ Promise.all(['data.json', 'dept.json'].map(f => fetch(f + '?' + Date.now()).then
   D = d;
   $('upd').textContent = `자료 기준 ${d.updated} 수집` + (d.failed.length ? ` · ${d.failed.length}곳은 이전 자료 또는 조회 안 됨` : '');
   for (const s in d.regions) {
-    $('sido').add(new Option(s));
     for (const g in d.regions[s]) list.push([s, g]);
   }
 }).catch(() => $('upd').textContent = '자료를 불러오지 못했습니다. 새로고침해 주세요.');
 
-$('sido').onchange = () => {
-  $('sgg').length = 1;
-  Object.keys(D.regions[$('sido').value] || {}).sort().forEach(g => $('sgg').add(new Option(g)));
-};
-$('sgg').onchange = () => $('sgg').value && show([[$('sido').value, $('sgg').value]]);
 
 function sidoOf(text) {
   const head = text.trim().split(/\s+/)[0];
@@ -94,7 +81,8 @@ function search(text) {
   if (hit.length === 1) return show(hit);
   $('out').innerHTML = hit.length
     ? '어느 곳인가요? ' + hit.map((h, i) => `<button data-i="${i}">${h[0]} ${h[1]}</button>`).join(' ')
-    : '시·군·구를 찾지 못했습니다. 「도로명·동 검색」을 눌러 보세요.';
+    : '시·군·구를 찾지 못했습니다. <button id="post">도로명·동으로 검색</button>';
+  if (!hit.length) return void ($('post').onclick = postSearch);
   $('out').querySelectorAll('button').forEach(b => b.onclick = () => show([hit[b.dataset.i]]));
 }
 const ORG = [['국민연금공단','국민연금','#7c5cd6','연금 취득 · 상실',/가입지원/],
@@ -173,10 +161,14 @@ function card({o, r}) {
 }
 $('go').onclick = () => search($('q').value);
 $('q').onkeydown = e => e.key === 'Enter' && search($('q').value);
-$('post').onclick = () => new daum.Postcode({oncomplete: a => {
-  $('q').value = a.roadAddress || a.jibunAddress;
-  search(`${a.sido} ${a.sigungu}`);
-}}).open();
+function postSearch() {
+  new daum.Postcode({oncomplete: a => {
+    $('q').value = a.roadAddress || a.jibunAddress;
+    search(`${a.sido} ${a.sigungu}`);
+  }}).open();
+}
+// 프로그램 안에 넣었을 때 내용 높이에 맞춰 칸이 늘어나게 알림
+new ResizeObserver(() => parent !== window && parent.postMessage({jisaHeight: Math.ceil(document.body.offsetHeight)}, '*')).observe(document.body);
 </script>
 </body>
 </html>
